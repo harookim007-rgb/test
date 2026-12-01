@@ -6,7 +6,7 @@ import { krProgress, krStatus } from "@/lib/kpi";
 import { isOpen } from "@/lib/query";
 import type { TeamId } from "@/lib/types";
 import { useDesk } from "./providers";
-import { StatusChip } from "./spark";
+import { Ring, StatusChip } from "./spark";
 import { Avatar, Button } from "./ui";
 
 export function MembersView({ id }: { id?: string }) {
@@ -63,9 +63,10 @@ function MemberDetail({ id }: { id: string }) {
       <section className="space-y-2">
         <h2 className="text-[15px] font-semibold">KPI</h2>
         {kpis.map((kr) => (
-          <Link key={kr.id} href={`/goals/${kr.goalId}`} className="flex items-center justify-between rounded-xl border border-line px-3 py-2">
-            <span>{kr.title}<span className="ml-2 text-[12px] text-muted">{krProgress(kr)}%</span></span>
+          <Link key={kr.id} href={`/goals/${kr.goalId}`} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
+            <span className="min-w-0 flex-1 truncate">{kr.title}</span>
             <StatusChip status={krStatus(kr)} />
+            <Ring pct={krProgress(kr)} size={44} />
           </Link>
         ))}
       </section>

@@ -63,19 +63,16 @@ function KrRow({ krId, open }: { krId: string; open: boolean }) {
   };
   return (
     <li className="rounded-2xl border border-line bg-panel p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
           <p className="font-medium">{kr.title}</p>
           <p className="mt-1 text-[13px] text-muted">{personName(desk.ws, kr.ownerId)} · {kr.current}{kr.unit} / {kr.target}{kr.unit}{kr.due ? ` · ${kr.due}` : ""}</p>
+          <div className="mt-2"><StatusChip status={krStatus(kr)} /></div>
         </div>
-        <StatusChip status={krStatus(kr)} />
+        <Ring pct={krProgress(kr)} size={56} />
       </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--hover)]">
-        <div className="h-full rounded-full bg-accent" style={{ width: `${krProgress(kr)}%` }} />
-      </div>
-      <div className="mt-3 flex items-end justify-between gap-4">
+      <div className="mt-3">
         <Spark points={trendPoints(desk.ws.checkIns, kr.id)} target={kr.target} />
-        <span className="text-[12px] text-muted">{krProgress(kr)}%</span>
       </div>
       {open ? (
         <div className="mt-4 space-y-3 border-t border-line pt-4">

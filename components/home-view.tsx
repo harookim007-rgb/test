@@ -104,18 +104,16 @@ function PersonCard({ person }: { person: Person }) {
       <p className="mt-3 text-[13px] leading-relaxed text-muted">{person.focus}</p>
       <div className="mt-4 space-y-3">
         {kpis.map((kr) => (
-          <Link key={kr.id} href={`/goals/${kr.goalId}`} className="block">
-            <span className="flex items-center justify-between gap-2 text-[13px]">
-              <span className="truncate font-medium">{kr.title}</span>
-              <StatusChip status={krStatus(kr)} />
+          <Link key={kr.id} href={`/goals/${kr.goalId}`} className="flex items-start justify-between gap-3">
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2 text-[13px]">
+                <span className="truncate font-medium">{kr.title}</span>
+                <StatusChip status={krStatus(kr)} />
+              </span>
+              <span className="mt-1 block text-[11px] text-muted">{kr.current}{kr.unit} / {kr.target}{kr.unit}</span>
+              <span className="mt-1 block"><Spark points={trendPoints(desk.ws.checkIns, kr.id)} target={kr.target} /></span>
             </span>
-            <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[var(--hover)]">
-              <span className="block h-full rounded-full bg-accent" style={{ width: `${krProgress(kr)}%` }} />
-            </span>
-            <span className="mt-1 flex items-center justify-between text-[11px] text-muted">
-              <span>{kr.current}{kr.unit} / {kr.target}{kr.unit}</span>
-              <Spark points={trendPoints(desk.ws.checkIns, kr.id)} target={kr.target} />
-            </span>
+            <Ring pct={krProgress(kr)} size={48} />
           </Link>
         ))}
         {kpis.length === 0 ? <p className="text-[12px] text-muted">맡은 KPI가 없어요.</p> : null}

@@ -17,13 +17,18 @@ export function Spark({ points, target }: { points: { period: string; value: num
   );
 }
 
-export function Ring({ pct, size = 44 }: { pct: number; size?: number }) {
-  const r = 16;
+export function Ring({ pct, size = 52, tone = "accent" }: { pct: number; size?: number; tone?: "accent" | "danger" }) {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  const r = 18;
   const c = 2 * Math.PI * r;
+  const stroke = tone === "danger" ? "var(--danger)" : "var(--accent)";
   return (
-    <svg width={size} height={size} viewBox="0 0 44 44" aria-hidden>
-      <circle cx="22" cy="22" r={r} fill="none" stroke="var(--line)" strokeWidth="4" />
-      <circle cx="22" cy="22" r={r} fill="none" stroke="var(--accent)" strokeWidth="4" strokeDasharray={`${(c * pct) / 100} ${c}`} strokeLinecap="round" transform="rotate(-90 22 22)" />
+    <svg width={size} height={size} viewBox="0 0 48 48" role="img" aria-label={`${clamped}%`} className="shrink-0">
+      <circle cx="24" cy="24" r={r} fill="none" stroke="var(--line)" strokeWidth="3.5" />
+      <circle cx="24" cy="24" r={r} fill="none" stroke={stroke} strokeWidth="3.5" strokeDasharray={`${(c * clamped) / 100} ${c}`} strokeLinecap="round" transform="rotate(-90 24 24)" />
+      <text x="24" y="25" textAnchor="middle" dominantBaseline="middle" fill="var(--ink)" fontSize="11" fontWeight="600" fontFamily="inherit">
+        {clamped}
+      </text>
     </svg>
   );
 }

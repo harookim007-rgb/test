@@ -9,6 +9,7 @@ import { cyclePhase, isAgentWork, isOpen, isOverdue, isStalled, personById, tria
 import type { TeamId } from "@/lib/types";
 import { useDesk } from "./providers";
 import { Avatar, Button, Empty, StatusPill } from "./ui";
+import { Ring } from "./spark";
 import { createSeed, normalize } from "@/lib/seed";
 import { isWorkspaceShape } from "@/lib/text";
 import type { Workspace } from "@/lib/types";
@@ -112,8 +113,10 @@ export function ProjectsView() {
                   <Avatar person={lead} />
                 </span>
                 <span className="mt-1 block text-[13px] text-muted">{project.description}</span>
-                <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-[var(--hover)]"><span className="block h-full" style={{ width: `${pct}%`, background: project.color }} /></span>
-                <span className="mt-2 block text-[12px] text-muted">{done}/{issues.length} 완료 · {desk.ws.teams.find((team) => team.id === project.teamId)?.name}</span>
+                <span className="mt-3 flex items-center gap-3">
+                  <Ring pct={pct} size={44} />
+                  <span className="text-[12px] text-muted">{done}/{issues.length} 완료 · {desk.ws.teams.find((team) => team.id === project.teamId)?.name}</span>
+                </span>
               </span>
             </Link>
           );
@@ -334,15 +337,13 @@ export function WorkloadView() {
       <ul className="space-y-3">
         {rows.map((row) => (
           <li key={row.person.id} className="panel p-4">
-            <div className="mb-2 flex items-center gap-2">
-              <Avatar person={row.person} />
+            <div className="mb-2 flex items-center gap-3">
+              <Ring pct={Math.min(100, Math.round((row.points / 8) * 100))} size={44} tone={row.points > 8 ? "danger" : "accent"} />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{row.person.name} <span className="text-[12px] font-normal text-muted">{row.person.role}</span></p>
                 <p className="text-[12px] text-muted">{row.issues.length}건 · {row.points}점{row.overdue ? ` · 지난 마감 ${row.overdue}` : ""}</p>
               </div>
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-[var(--hover)]">
-              <div className="h-full rounded-full" style={{ width: `${Math.min(100, (row.points / 8) * 100)}%`, background: row.points > 8 ? "var(--danger)" : "var(--accent)" }} />
+              <Avatar person={row.person} />
             </div>
             <ul className="mt-2 flex flex-wrap gap-1">
               {row.issues.slice(0, 6).map((issue) => <li key={issue.id}><button className="pill" onClick={() => desk.openIssue(issue.id)}>{issue.id}</button></li>)}
