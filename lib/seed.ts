@@ -1,10 +1,13 @@
 import { kstToIso } from "./format";
 import type {
   Activity,
+  CheckIn,
   ChecklistItem,
   Comment,
   Cycle,
   Doc,
+  Goal,
+  KeyResult,
   Issue,
   IssueTemplateBody,
   Label,
@@ -357,6 +360,9 @@ function buildIssues(): { issues: Issue[]; comments: Comment[]; activities: Acti
       linearUrl: spec.id.startsWith("ARK-") ? `https://linear.app/arkacademyglobal/issue/${spec.id}` : null,
       notionPageId: null,
       notionSyncedAt: null,
+      keyResultId: null,
+      kpiContribution: null,
+      kpiApplied: false,
       createdAt: updatedAt,
       updatedAt,
       sort: index,
@@ -392,17 +398,47 @@ function buildIssues(): { issues: Issue[]; comments: Comment[]; activities: Acti
       });
     }
   });
+  const links: Record<string, [string, number, boolean]> = {
+    "ARK-119": ["kr-product", 1, true],
+    "ARK-107": ["kr-product", 1, true],
+    "ARK-1080": ["kr-product", 1, true],
+    "ARK-110": ["kr-product", 1, true],
+    "ARK-112": ["kr-approvals", 1, false],
+    "ARK-149": ["kr-product", 1, false],
+    "ARK-135": ["kr-product", 1, false],
+    "ARK-127": ["kr-product", 1, false],
+    "ARK-124": ["kr-curriculum", 1, false],
+    "ARK-144": ["kr-mentor", 1, false],
+    "HK-1": ["kr-cs", 10, false],
+    "HK-2": ["kr-approvals", 1, false],
+    "HK-3": ["kr-placement", 15, false],
+    "HK-4": ["kr-placement", 15, false],
+    "HK-5": ["kr-money", 1, false],
+    "HK-6": ["kr-money", 1, false],
+    "HK-7": ["kr-cs", 10, false],
+    "HK-8": ["kr-money", 1, false],
+    "HK-9": ["kr-curriculum", 1, false],
+  };
+  for (const issue of issues) {
+    const link = links[issue.id];
+    if (!link) continue;
+    issue.keyResultId = link[0];
+    issue.kpiContribution = link[1];
+    issue.kpiApplied = link[2];
+  }
   return { issues, comments, activities };
 }
 
 const people: Person[] = [
-  { id: "haru", name: "Haru", role: "운영 매니저", teamId: "ops", kind: "human", color: "#9f3d2c" },
-  { id: "richard", name: "Richard", role: "CEO", teamId: "fin", kind: "human", color: "#1e4d86" },
-  { id: "wariya", name: "Wariya", role: "개발", teamId: "dev", kind: "human", color: "#0f6e56" },
-  { id: "sophia", name: "Sophia", role: "운영·CS", teamId: "ops", kind: "human", color: "#7c4a2d" },
-  { id: "ops", name: "운영팀", role: "공유 담당", teamId: "ops", kind: "human", color: "#6f685e" },
-  { id: "duet", name: "Duet", role: "에이전트", teamId: "dev", kind: "agent", color: "#3f3a8c" },
-  { id: "grokbot", name: "Grokbot", role: "에이전트", teamId: "dev", kind: "agent", color: "#1f6f5b" },
+  { id: "richard", name: "Richard", role: "CEO", focus: "승인, 결제", teamId: "fin", kind: "human", color: "#1e4d86" },
+  { id: "haru", name: "Haru", role: "운영·경영지원", focus: "학부모 CS(채널톡), 주문, 급여 준비, 월간 자금", teamId: "ops", kind: "human", color: "#9f3d2c" },
+  { id: "sophia", name: "Sophia", role: "운영·CS", focus: "학부모 응대", teamId: "ops", kind: "human", color: "#7c4a2d" },
+  { id: "curriculum", name: "교육 리드", role: "커리큘럼 · 학사", focus: "커리큘럼 정렬, 학사 일정", teamId: "edu", kind: "human", color: "#0f766e" },
+  { id: "mentor", name: "멘토 담당", role: "강사 운영 · 멘토 채용", focus: "강사 상태, 멘토 채용과 운영", teamId: "edu", kind: "human", color: "#7c3aed" },
+  { id: "wariya", name: "Wariya", role: "개발", focus: "제품, 결제, 포털", teamId: "dev", kind: "human", color: "#0f6e56" },
+  { id: "ops", name: "운영팀", role: "공유 대기열", focus: "아직 사람 이름이 없는 일", teamId: "ops", kind: "human", color: "#6f685e" },
+  { id: "duet", name: "Duet", role: "에이전트", focus: "맡은 이슈를 검토까지", teamId: "dev", kind: "agent", color: "#3f3a8c" },
+  { id: "grokbot", name: "Grokbot", role: "에이전트", focus: "맡은 이슈의 진행", teamId: "dev", kind: "agent", color: "#1f6f5b" },
 ];
 
 const teams: Team[] = [
@@ -555,6 +591,46 @@ const templates: Template[] = [
   { id: "tpl-agent", name: "에이전트 작업", kind: "issue", description: "맡기부터 반납까지.", title: "", content: agentBody },
 ];
 
+const goals: Goal[] = [
+  { id: "g-term", title: "12월, 수업이 끊기지 않게", description: "개강, 운영, 제품이 한 목표로 정렬돼요.", level: "company", parentId: null, ownerId: "richard", teamId: null, due: "2026-12-21" },
+  { id: "g-ops", title: "운영이 개강과 자금 일정을 맞춘다", description: "반 배정과 월간 자금 체크를 기한 안에 닫아요. 금액은 적지 않아요.", level: "person", parentId: "g-term", ownerId: "haru", teamId: "ops", due: "2026-12-15" },
+  { id: "g-ceo", title: "승인과 결제가 밀리지 않는다", description: "돈이 움직이는 일은 CEO 승인 전에 실행하지 않아요.", level: "person", parentId: "g-term", ownerId: "richard", teamId: "fin", due: "2026-12-15" },
+  { id: "g-cs", title: "학부모 문의가 당일에 닫힌다", description: "채널톡으로 온 문의는 이슈로 남기고 당일에 답해요. 연락처는 적지 않아요.", level: "person", parentId: "g-term", ownerId: "sophia", teamId: "ops", due: "2026-12-21" },
+  { id: "g-edu", title: "커리큘럼이 한 버전으로 맞다", description: "프로그램별 월간 양식과 방학 안내를 맞춰요.", level: "person", parentId: "g-term", ownerId: "curriculum", teamId: "edu", due: "2026-12-14" },
+  { id: "g-mentor", title: "멘토 운영이 방학 전에 정리된다", description: "강사 상태와 멘토 운영 체크를 닫아요. 급여 금액은 적지 않아요.", level: "person", parentId: "g-term", ownerId: "mentor", teamId: "edu", due: "2026-12-15" },
+  { id: "g-dev", title: "개강에 필요한 제품이 안정된다", description: "결제, 출석 차감, 학부모 화면이 개강 전에 확인돼요.", level: "team", parentId: "g-term", ownerId: "wariya", teamId: "dev", due: "2026-12-07" },
+];
+
+const keyResults: KeyResult[] = [
+  { id: "kr-placement", goalId: "g-ops", title: "12월 반 배정 확정", ownerId: "haru", unit: "%", start: 0, current: 70, target: 100, due: "2026-12-07", status: "on_track", statusLock: true, createdAt: kstToIso("2026-09-01"), notionPageId: null },
+  { id: "kr-money", goalId: "g-ops", title: "월간 자금 일정 체크", ownerId: "haru", unit: "건", start: 0, current: 1, target: 4, due: "2026-12-15", status: "at_risk", statusLock: true, createdAt: kstToIso("2026-11-01"), notionPageId: null },
+  { id: "kr-approvals", goalId: "g-ceo", title: "승인 완료", ownerId: "richard", unit: "건", start: 0, current: 2, target: 4, due: "2026-12-15", status: "on_track", statusLock: true, createdAt: kstToIso("2026-11-01"), notionPageId: null },
+  { id: "kr-cs", goalId: "g-cs", title: "학부모 문의 당일 응답", ownerId: "sophia", unit: "%", start: 0, current: 80, target: 100, due: "2026-12-21", status: "on_track", statusLock: true, createdAt: kstToIso("2026-10-01"), notionPageId: null },
+  { id: "kr-curriculum", goalId: "g-edu", title: "월간 양식과 방학 안내", ownerId: "curriculum", unit: "건", start: 0, current: 1, target: 3, due: "2026-12-14", status: "at_risk", statusLock: true, createdAt: kstToIso("2026-11-01"), notionPageId: null },
+  { id: "kr-mentor", goalId: "g-mentor", title: "멘토 운영 체크", ownerId: "mentor", unit: "건", start: 0, current: 1, target: 3, due: "2026-12-15", status: "at_risk", statusLock: true, createdAt: kstToIso("2026-11-01"), notionPageId: null },
+  { id: "kr-product", goalId: "g-dev", title: "개강 필수 제품 완료", ownerId: "wariya", unit: "건", start: 0, current: 4, target: 8, due: "2026-12-07", status: "on_track", statusLock: true, createdAt: kstToIso("2026-09-01"), notionPageId: null },
+];
+
+const reading = (id: string, keyResultId: string, actorId: string, period: string, value: number, comment: string): CheckIn => ({
+  id, keyResultId, actorId, value, comment, period, issueId: null, notionPageId: null, createdAt: kstToIso(`${period}-01 09:00`),
+});
+
+const checkIns: CheckIn[] = [
+  reading("ci-place-9", "kr-placement", "haru", "2026-09", 20, "개강 전 초안."),
+  reading("ci-place-10", "kr-placement", "haru", "2026-10", 40, "희망 시간 수집."),
+  reading("ci-place-11", "kr-placement", "haru", "2026-11", 55, "반 초안."),
+  { id: "ci-place", keyResultId: "kr-placement", actorId: "haru", value: 70, period: "2026-12", notionPageId: null, comment: "확정 인원 시트를 맞춰 70%로 봤어요. 보류 시간은 아직이에요.", createdAt: kstToIso("2026-12-01 10:30"), issueId: null },
+  reading("ci-money-11", "kr-money", "haru", "2026-11", 4, "지난달 일정 4건을 닫았어요."),
+  { id: "ci-money", keyResultId: "kr-money", actorId: "haru", value: 1, period: "2026-12", notionPageId: null, comment: "이번 달 체크 4건 중 1건을 시작했어요. 금액은 여기에 적지 않아요.", createdAt: kstToIso("2026-12-01 09:10"), issueId: null },
+  reading("ci-product-9", "kr-product", "wariya", "2026-09", 1, "결제 흐름 초안."),
+  reading("ci-product-10", "kr-product", "wariya", "2026-10", 2, "포털 껍데기."),
+  reading("ci-product-11", "kr-product", "wariya", "2026-11", 3, "출석 차감 준비."),
+  { id: "ci-product", keyResultId: "kr-product", actorId: "wariya", value: 4, period: "2026-12", notionPageId: null, comment: "결제와 출석 차감은 확인됐어요. 남은 건은 연결된 이슈에 있어요.", createdAt: kstToIso("2026-12-01 11:16"), issueId: null },
+  reading("ci-cs-10", "kr-cs", "sophia", "2026-10", 60, "응답 기준을 문서로 남겼어요."),
+  reading("ci-cs-11", "kr-cs", "sophia", "2026-11", 72, "채널톡 문의를 이슈로 옮기기 시작."),
+  { id: "ci-cs", keyResultId: "kr-cs", actorId: "sophia", value: 80, period: "2026-12", notionPageId: null, comment: "채널톡 문의는 이슈로 옮기고, 당일 응답률을 80%로 봤어요.", createdAt: kstToIso("2026-11-30 18:00"), issueId: null },
+];
+
 const properties: PropertyDef[] = [
   { id: "prop-impact", name: "영향 범위", propType: "select", options: ["없음", "일부", "넓음"] },
   { id: "prop-hours", name: "예상 시간", propType: "number", options: [] },
@@ -600,21 +676,40 @@ export function createSeed(): Workspace {
       { id: "view-dev", name: "개발 진행", params: "view=list&team=dev&status=in_progress" },
       { id: "view-open", name: "열린 보드", params: "view=board&hide=1" },
     ],
-    integration: { issuesDatabaseId: null, docsParentPageId: null },
+    integration: { issuesDatabaseId: null, docsParentPageId: null, kpisDatabaseId: null, kpiReadingsDatabaseId: null },
+    goals,
+    keyResults,
+    checkIns,
   };
 }
 
 export function normalize(input: Workspace): Workspace {
   const seed = createSeed();
+  const seedIssue = new Map(seed.issues.map((issue) => [issue.id, issue]));
+  const people = (input.people?.length ? input.people : seed.people).map((person) => {
+    const seeded = seed.people.find((item) => item.id === person.id);
+    return { ...seeded, ...person, focus: person.focus || seeded?.focus || person.role };
+  });
+  const known = new Set(people.map((person) => person.id));
+  for (const person of seed.people) if (!known.has(person.id)) people.push(person);
+  const goals = input.goals?.length ? input.goals : seed.goals;
   return {
     updatedAt: input.updatedAt || seed.updatedAt,
     counter: typeof input.counter === "number" ? input.counter : seed.counter,
-    people: input.people?.length ? input.people : seed.people,
+    people,
     teams: input.teams?.length ? input.teams : seed.teams,
     projects: input.projects ?? [],
     cycles: input.cycles ?? [],
     labels: input.labels?.length ? input.labels : seed.labels,
-    issues: input.issues ?? [],
+    issues: (input.issues ?? []).map((issue) => {
+      const seeded = seedIssue.get(issue.id);
+      return {
+        ...issue,
+        keyResultId: issue.keyResultId !== undefined ? issue.keyResultId : seeded?.keyResultId ?? null,
+        kpiContribution: issue.kpiContribution !== undefined ? issue.kpiContribution : seeded?.kpiContribution ?? null,
+        kpiApplied: issue.kpiApplied ?? seeded?.kpiApplied ?? false,
+      };
+    }),
     comments: input.comments ?? [],
     activities: input.activities ?? [],
     checklist: input.checklist ?? [],
@@ -627,6 +722,11 @@ export function normalize(input: Workspace): Workspace {
     integration: {
       issuesDatabaseId: input.integration?.issuesDatabaseId ?? null,
       docsParentPageId: input.integration?.docsParentPageId ?? null,
+      kpisDatabaseId: input.integration?.kpisDatabaseId ?? null,
+      kpiReadingsDatabaseId: input.integration?.kpiReadingsDatabaseId ?? null,
     },
+    goals,
+    keyResults: input.keyResults?.length ? input.keyResults : seed.keyResults,
+    checkIns: input.checkIns ?? (goals === seed.goals ? seed.checkIns : []),
   };
 }

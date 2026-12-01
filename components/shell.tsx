@@ -9,19 +9,13 @@ import { useDesk } from "./providers";
 import { Palette } from "./palette";
 import { IssueDrawer } from "./issue-drawer";
 import { CreateIssue } from "./create-issue";
-import { triageReason } from "@/lib/query";
+import { AssistantPanel } from "./assistant-panel";
 
 const NAV = [
-  { href: "/", label: "홈", hint: "Home", icon: paths.home },
-  { href: "/triage", label: "트리아지", hint: "Inbox", icon: paths.inbox },
-  { href: "/my", label: "내 업무", hint: "My Tasks", icon: paths.check },
-  { href: "/issues", label: "이슈", hint: "Issues", icon: paths.stack },
-  { href: "/projects", label: "프로젝트", hint: "Projects", icon: paths.folder },
-  { href: "/cycles", label: "사이클", hint: "Cycles", icon: paths.cycle },
-  { href: "/agents", label: "에이전트", hint: "Agents", icon: paths.bot },
-  { href: "/docs", label: "문서", hint: "Wiki", icon: paths.doc },
-  { href: "/calendar", label: "캘린더", hint: "Calendar", icon: paths.cal },
-  { href: "/workload", label: "워크로드", hint: "Workload", icon: paths.users },
+  { href: "/", label: "홈", icon: paths.home },
+  { href: "/goals", label: "목표", icon: paths.check },
+  { href: "/issues", label: "업무", icon: paths.stack },
+  { href: "/members", label: "멤버", icon: paths.users },
 ];
 
 function typingTarget(target: EventTarget | null): boolean {
@@ -86,7 +80,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const triage = desk.ws.issues.filter((issue) => triageReason(issue)).length;
   const active = (href: string) => href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
   const saveLabel = desk.persistence === "postgres" ? "Postgres" : desk.persistence === "sqlite" ? "SQLite" : "이 브라우저";
 
@@ -105,11 +98,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             key={item.href}
             href={item.href}
             onClick={() => setNavOpen(false)}
-            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] ${active(item.href) ? "bg-panel font-semibold text-ink shadow-sm" : "text-muted hover:bg-panel/70 hover:text-ink"}`}
+            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] ${active(item.href) ? "bg-panel font-semibold text-ink shadow-sm" : "text-muted hover:bg-panel/70 hover:text-ink"}`}
           >
             <Icon d={item.icon} size={16} />
             <span className="flex-1">{item.label}</span>
-            {item.href === "/triage" && triage > 0 ? <span className="pill tone-amber">{triage}</span> : null}
           </Link>
         ))}
       </nav>
@@ -173,6 +165,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <Palette />
       <IssueDrawer />
       <CreateIssue />
+      <AssistantPanel />
       {desk.helpOpen ? (
         <Modal title="단축키" onClose={() => desk.setHelpOpen(false)}>
           <ul className="space-y-2 text-[14px]">

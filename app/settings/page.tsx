@@ -1,6 +1,6 @@
 "use client";
 
-import { SettingsView } from "@/components/more-views";
+import { SettingsView } from "@/components/settings-view";
 
 export default function Page() {
   return <SettingsView />;

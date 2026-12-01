@@ -1,10 +1,10 @@
 # Ark Desk
 
-Ark Academy 팀이 같이 쓰는 작업 공간입니다. 이슈 추적과 문서, 사이클, 에이전트 작업을 한 제품에 두었습니다.
+Ark Academy 팀이 같이 쓰는 작업 공간입니다. 첫 화면은 전체 업무입니다. 회사 목표 아래에 사람별 KPI가 있고, 그 일을 움직이는 업무가 연결되어 진행률이 올라갑니다.
 
-화면은 한국어이고, Status · Priority · Cycle · Triage처럼 업계에서 그대로 쓰는 말은 영어로 둡니다.
+화면은 다섯입니다. 홈, 목표, 업무, 멤버, 설정. 문서·트리아지·캘린더·에이전트는 업무 화면에서 이어집니다.
 
-시드에는 프로토타입의 ARK 이슈 30건과 운영 할 일 9건(HK-1–HK-9)이 들어 있습니다. 개발, 운영·CS, 재무·법무, 교육으로 나뉩니다. 사람 이름은 Haru, Richard, Wariya, Sophia만 씁니다.
+환경 변수가 하나도 없어도 `next build`와 배포가 됩니다. 키가 없는 연동은 연결 안 됨으로 두고, 캘린더와 메일은 예시로만 보여 줍니다.
 
 ## 로컬 실행
 
@@ -22,16 +22,50 @@ npm run build
 
 ## 환경 변수
 
-`.env.example`을 `.env.local`로 복사한 뒤 필요한 값만 채웁니다. 토큰과 패스코드는 코드에 넣지 않습니다.
+`.env.example`을 `.env.local`로 복사합니다. 비밀은 코드에 넣지 않습니다. 전부 선택입니다.
 
-| 변수 | 필수 | 설명 |
-| --- | --- | --- |
-| `TEAM_PASSCODE` | 공개 배포 시 권장 | 팀 입장 패스코드. 비우면 입장 제한이 없습니다. |
-| `DATABASE_URL` | 선택 | Postgres 연결 문자열. Neon, Vercel Postgres 모두 됩니다. |
-| `NOTION_TOKEN` | 선택 | Notion 내부 통합 토큰. 서버에서만 읽습니다. |
-| `NOTION_PARENT_PAGE_ID` | 선택 | 이슈 데이터베이스를 만들 상위 페이지 ID. |
-| `NOTION_ISSUES_DATABASE_ID` | 선택 | 이미 만든 이슈 데이터베이스 ID. |
-| `NOTION_DOCS_PARENT_PAGE_ID` | 선택 | 문서를 주고받을 페이지 ID. 비우면 상위 페이지를 씁니다. |
+| 변수 | 쓰임 |
+| --- | --- |
+| `TEAM_PASSCODE` | 팀 입장. 비우면 열려 있습니다. |
+| `DATABASE_URL` | Postgres. 없으면 로컬 SQLite, Vercel은 브라우저 저장. |
+| `ARK_API_KEY` | `/api/v1` 인증. 없으면 API는 503. |
+| `WEBHOOK_URL` | 업무·체크인을 JSON으로 받을 주소. |
+| `NOTION_TOKEN` | Notion 통합 토큰. |
+| `NOTION_PARENT_PAGE_ID` | DB를 만들 페이지. |
+| `NOTION_ISSUES_DATABASE_ID` | 이슈 DB. |
+| `NOTION_DOCS_PARENT_PAGE_ID` | 문서 페이지. |
+| `NOTION_KPIS_DATABASE_ID` | KPI 정의 DB. 목표, 실적, 단위, 상태. |
+| `NOTION_KPI_READINGS_DATABASE_ID` | 월별 실적 DB. |
+| `GOOGLE_ACCESS_TOKEN` | Calendar·Gmail. |
+| `GOOGLE_REFRESH_TOKEN` `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` | 액세스 토큰 대신 갱신. |
+| `GOOGLE_CALENDAR_ID` | 기본 `primary`. |
+| `GMAIL_LABEL` | 안 읽은 메일 라벨. 기본 `ARK`. |
+| `GOOGLE_CHAT_WEBHOOK_URL` | 체크인 알림을 Chat에 게시. |
+| `GOOGLE_CHAT_INBOUND_TOKEN` | Chat → `POST /api/integrations/google-chat`. |
+| `SLACK_WEBHOOK_URL` | 같은 알림을 Slack에. |
+| `SLACK_BOT_TOKEN` | 연결 상태 표시. |
+| `AI_GATEWAY_API_KEY` | Vercel AI Gateway. 도우미. |
+| `OPENAI_API_KEY` `OPENAI_BASE_URL` | Gateway 대신 OpenAI 호환. |
+| `AI_MODEL` | 모델 id. |
+
+## API
+
+데이터베이스가 있을 때 `Authorization: Bearer $ARK_API_KEY` 로 호출합니다.
+
+- `GET/POST /api/v1/kpis`
+- `GET/PATCH /api/v1/kpis/:id` 추세 포함
+- `GET/POST /api/v1/tasks`
+- `PATCH /api/v1/tasks/:id`
+- `GET /api/v1/members`
+- `GET/POST /api/v1/checkins`
+
+체크인과 업무 변경은 `WEBHOOK_URL`, Google Chat, Slack 웹훅으로도 나갑니다.
+
+도우미는 `POST /api/assistant` 입니다. 키가 없으면 버튼이 숨습니다. 팀 현황, 체크인 초안, 업무 생성·상태 변경을 같은 데이터로 합니다.
+
+## 참고
+
+KPI를 정의와 기간별 실적으로 나누고 Notion 데이터베이스에 두는 구성은 [notion-kpi-tracker](https://github.com/sasrath/notion-kpi-tracker) (MIT, Copyright 2026 Sasanka Sekhar Rath)를 참고했습니다. 그 저장소의 코드를 복사하지는 않았습니다.
 
 ## 데이터는 어디에 남나
 

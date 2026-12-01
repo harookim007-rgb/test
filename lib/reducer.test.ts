@@ -4,6 +4,8 @@ import { createSeed } from "./seed";
 import { reducer } from "./reducer";
 import { filterIssues, isStalled, queryToFilters, filtersToParams, triageReason } from "./query";
 import { blocksToTiptap, tiptapToBlocks } from "./notion";
+import { krProgress, trendPoints } from "./kpi";
+import { apiKeyOk } from "./api-auth";
 import { EMPTY_FILTERS } from "./types";
 
 test("seed keeps the ark tickets, ops todos, and masked names", () => {
@@ -12,7 +14,7 @@ test("seed keeps the ark tickets, ops todos, and masked names", () => {
   const ops = ws.issues.filter((issue) => issue.id.startsWith("HK-"));
   assert.equal(ark.length, 30);
   assert.equal(ops.length, 9);
-  assert.equal(ws.people.filter((person) => person.kind === "human").length, 5);
+  assert.equal(ws.people.filter((person) => person.kind === "human").length, 7);
   const blob = JSON.stringify(ws);
   assert.equal(blob.includes("Kim"), false);
   assert.equal(blob.includes("Choo"), false);
@@ -63,6 +65,27 @@ test("filters and query strings round-trip", () => {
   const found = filterIssues(ws.issues, { ...EMPTY_FILTERS, assignee: "haru", hideClosed: true });
   assert.ok(found.every((issue) => issue.assigneeId === "haru"));
   assert.ok(found.length >= 5);
+});
+
+test("finishing a linked task rolls the KPI forward", () => {
+  let ws = createSeed();
+  const before = ws.keyResults.find((kr) => kr.id === "kr-placement")!;
+  ws = reducer(ws, { type: "updateIssue", id: "HK-4", actorId: "haru", patch: { status: "done" } });
+  const after = ws.keyResults.find((kr) => kr.id === "kr-placement")!;
+  assert.equal(after.current, before.current + 15);
+  assert.equal(ws.issues.find((issue) => issue.id === "HK-4")?.kpiApplied, true);
+  assert.ok(trendPoints(ws.checkIns, "kr-product").length >= 2);
+  assert.equal(krProgress(after) > krProgress(before), true);
+});
+
+test("api key compare does not accept a blank key", () => {
+  const previous = process.env.ARK_API_KEY;
+  process.env.ARK_API_KEY = "desk-test-key";
+  assert.equal(apiKeyOk("desk-test-key"), true);
+  assert.equal(apiKeyOk("other"), false);
+  assert.equal(apiKeyOk(""), false);
+  if (previous === undefined) delete process.env.ARK_API_KEY;
+  else process.env.ARK_API_KEY = previous;
 });
 
 test("doc blocks survive a notion round-trip shape", () => {

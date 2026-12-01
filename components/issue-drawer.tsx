@@ -122,6 +122,12 @@ export function IssueDrawer() {
                 {desk.ws.cycles.map((cycle) => <option key={cycle.id} value={cycle.id}>{cycle.name}</option>)}
               </select>
             </label>
+            <label className="label">KPI
+              <select className="select" value={issue.keyResultId ?? ""} onChange={(event) => patch({ keyResultId: event.target.value || null, kpiContribution: event.target.value ? issue.kpiContribution ?? 1 : null })}>
+                <option value="">연결 없음</option>
+                {desk.ws.keyResults.map((kr) => <option key={kr.id} value={kr.id}>{kr.title}</option>)}
+              </select>
+            </label>
             <label className="label">Due
               <input className="field" type="date" value={issue.due ?? ""} onChange={(event) => patch({ due: event.target.value || null })} />
             </label>

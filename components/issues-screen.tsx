@@ -100,8 +100,15 @@ export function IssuesScreen() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[12px] text-muted">Issues</p>
-          <h1 className="text-[26px] font-semibold tracking-tight">이슈</h1>
+          <p className="text-[12px] text-muted">업무</p>
+          <h1 className="text-[26px] font-semibold tracking-tight">업무</h1>
+          <p className="mt-2 flex flex-wrap gap-3 text-[13px] text-muted">
+            <a href="/triage">트리아지</a>
+            <a href="/my">내 업무</a>
+            <a href="/calendar">캘린더</a>
+            <a href="/docs">문서</a>
+            <a href="/agents">에이전트</a>
+          </p>
         </div>
         <div className="flex flex-wrap gap-1">
           {(["board", "list", "timeline", "table"] as IssueView[]).map((view) => (
@@ -111,6 +118,7 @@ export function IssuesScreen() {
           ))}
         </div>
       </header>
+      <MailStrip />
 
       <div className="flex flex-wrap gap-2">
         {desk.ws.views.map((view) => (
@@ -285,6 +293,26 @@ export function IssuesScreen() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function MailStrip() {
+  const [mail, setMail] = useState<{ connected: boolean; preview: boolean; threads: { id: string; subject: string; snippet: string }[] } | null>(null);
+  useEffect(() => {
+    void fetch("/api/integrations/gmail").then((res) => res.json()).then(setMail).catch(() => setMail(null));
+  }, []);
+  if (!mail) return null;
+  return (
+    <section className="rounded-2xl border border-line bg-panel px-4 py-3">
+      <div className="mb-1 flex items-baseline justify-between">
+        <h2 className="text-[14px] font-semibold">메일함</h2>
+        <span className="text-[12px] text-muted">{mail.preview ? "예시 · Gmail 연결 전" : mail.connected ? "안 읽은 라벨" : "연결을 확인하지 못했어요"}</span>
+      </div>
+      <ul className="space-y-1 text-[13px]">
+        {mail.threads.slice(0, 3).map((thread) => <li key={thread.id}>{thread.subject}</li>)}
+        {mail.threads.length === 0 ? <li className="text-muted">해당하는 메일이 없어요.</li> : null}
+      </ul>
+    </section>
   );
 }
 

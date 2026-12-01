@@ -6,7 +6,14 @@ export async function middleware(req: NextRequest) {
   const pass = teamPasscode();
   if (!pass) return NextResponse.next();
   const { pathname } = req.nextUrl;
-  if (pathname === "/login" || pathname.startsWith("/api/auth")) return NextResponse.next();
+  if (
+    pathname === "/login" ||
+    pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/api/v1") ||
+    pathname === "/api/integrations/google-chat"
+  ) {
+    return NextResponse.next();
+  }
   const got = req.cookies.get(COOKIE)?.value ?? "";
   const expected = await signPasscode(pass);
   if (safeEqual(got, expected)) return NextResponse.next();

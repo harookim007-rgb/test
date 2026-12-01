@@ -1,10 +1,17 @@
 import { uid } from "./constants";
+import { todayKST } from "./format";
+import { monthKey, suggestStatus } from "./kpi";
 import { parseMentions } from "./text";
 import type {
   Activity,
+  CheckIn,
   Comment,
   CommentIntent,
+  Goal,
   Issue,
+  KeyResult,
+  KpiStatus,
+  Person,
   Priority,
   Status,
   TeamId,
@@ -25,6 +32,8 @@ export interface IssueDraft {
   estimate?: number | null;
   parentId?: string | null;
   agentId?: string | null;
+  keyResultId?: string | null;
+  kpiContribution?: number | null;
 }
 
 export type IssuePatch = Partial<
@@ -43,6 +52,8 @@ export type IssuePatch = Partial<
     | "estimate"
     | "parentId"
     | "inferred"
+    | "keyResultId"
+    | "kpiContribution"
   >
 >;
 
@@ -73,7 +84,46 @@ export type Action =
   | { type: "setProperty"; propertyId: string; entityId: string; value: string }
   | { type: "saveView"; name: string; params: string }
   | { type: "deleteView"; id: string }
-  | { type: "setIntegration"; patch: Partial<Workspace["integration"]> };
+  | { type: "setIntegration"; patch: Partial<Workspace["integration"]> }
+  | { type: "checkIn"; keyResultId: string; value: number; comment: string; actorId: string; status?: KpiStatus }
+  | { type: "createGoal"; goal: Omit<Goal, "id"> & { id?: string }; actorId: string }
+  | { type: "updateGoal"; id: string; patch: Partial<Omit<Goal, "id">> }
+  | { type: "createKeyResult"; keyResult: Omit<KeyResult, "id" | "createdAt" | "status" | "statusLock" | "notionPageId"> & { id?: string; status?: KpiStatus }; actorId: string }
+  | { type: "updateKeyResult"; id: string; patch: Partial<Omit<KeyResult, "id">> }
+  | { type: "updatePerson"; id: string; patch: Partial<Pick<Person, "name" | "role" | "focus" | "teamId" | "color">> }
+  | { type: "createPerson"; person: Pick<Person, "name" | "role" | "focus" | "teamId"> & { id?: string } };
+
+function applyKpi(state: Workspace, issue: Issue, previous: Status, at: string, actorId: string): { issue: Issue; keyResults: KeyResult[]; checkIns: CheckIn[] } {
+  if (!issue.keyResultId || !issue.kpiContribution) return { issue, keyResults: state.keyResults, checkIns: state.checkIns };
+  const kr = state.keyResults.find((item) => item.id === issue.keyResultId);
+  if (!kr) return { issue, keyResults: state.keyResults, checkIns: state.checkIns };
+  const doneNow = issue.status === "done" && previous !== "done" && !issue.kpiApplied;
+  const undone = previous === "done" && issue.status !== "done" && issue.kpiApplied;
+  if (!doneNow && !undone) return { issue, keyResults: state.keyResults, checkIns: state.checkIns };
+  const delta = doneNow ? issue.kpiContribution : -issue.kpiContribution;
+  const current = Math.round((kr.current + delta) * 10) / 10;
+  const nextKr: KeyResult = {
+    ...kr,
+    current,
+    status: kr.statusLock ? kr.status : suggestStatus({ ...kr, current }, todayKST()),
+  };
+  const note: CheckIn = {
+    id: uid("ci"),
+    keyResultId: kr.id,
+    actorId,
+    value: current,
+    comment: doneNow ? `${issue.id} 완료로 ${issue.kpiContribution}${kr.unit}을 반영했어요.` : `${issue.id}이 완료에서 빠져 반영을 되돌렸어요.`,
+    createdAt: at,
+    issueId: issue.id,
+    period: monthKey(todayKST()),
+    notionPageId: null,
+  };
+  return {
+    issue: { ...issue, kpiApplied: doneNow },
+    keyResults: state.keyResults.map((item) => (item.id === kr.id ? nextKr : item)),
+    checkIns: [...state.checkIns, note],
+  };
+}
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -115,6 +165,9 @@ export function reducer(state: Workspace, action: Action): Workspace {
         estimate: action.draft.estimate ?? null,
         agentId: action.draft.agentId ?? null,
         parentId: action.draft.parentId ?? null,
+        keyResultId: action.draft.keyResultId ?? null,
+        kpiContribution: action.draft.kpiContribution ?? (action.draft.keyResultId ? 1 : null),
+        kpiApplied: false,
         question: null,
         handoff: null,
         inferred: false,
@@ -159,10 +212,13 @@ export function reducer(state: Workspace, action: Action): Workspace {
       if (action.patch.due !== undefined && action.patch.due !== current.due) messages.push(action.patch.due ? `마감을 ${action.patch.due}로 바꿨어요.` : "마감을 지웠어요.");
       if (action.patch.title && action.patch.title !== current.title) messages.push("제목을 바꿨어요.");
       const extra = messages.map((message) => activity({ issueId: action.id, docId: null, actorId: action.actorId, message }, at));
+      const rolled = applyKpi(state, next, current.status, at, action.actorId);
       return {
         ...state,
         updatedAt: at,
-        issues: state.issues.map((issue) => (issue.id === action.id ? next : issue)),
+        issues: state.issues.map((issue) => (issue.id === action.id ? rolled.issue : issue)),
+        keyResults: rolled.keyResults,
+        checkIns: rolled.checkIns,
         activities: extra.length ? [...state.activities, ...extra] : state.activities,
       };
     }
@@ -359,6 +415,77 @@ export function reducer(state: Workspace, action: Action): Workspace {
       return { ...state, updatedAt: at, views: state.views.filter((view) => view.id !== action.id) };
     case "setIntegration":
       return { ...state, updatedAt: at, integration: { ...state.integration, ...action.patch } };
+    case "checkIn": {
+      const kr = state.keyResults.find((item) => item.id === action.keyResultId);
+      if (!kr || Number.isNaN(action.value)) return state;
+      const status = action.status ?? (kr.statusLock ? kr.status : suggestStatus({ ...kr, current: action.value }, todayKST()));
+      const next: KeyResult = { ...kr, current: action.value, status, statusLock: action.status ? true : kr.statusLock };
+      const note: CheckIn = {
+        id: uid("ci"),
+        keyResultId: kr.id,
+        actorId: action.actorId,
+        value: action.value,
+        comment: action.comment.trim() || "체크인",
+        createdAt: at,
+        issueId: null,
+        period: monthKey(todayKST()),
+        notionPageId: null,
+      };
+      return {
+        ...state,
+        updatedAt: at,
+        keyResults: state.keyResults.map((item) => (item.id === kr.id ? next : item)),
+        checkIns: [...state.checkIns, note],
+        activities: [...state.activities, activity({ issueId: null, docId: null, actorId: action.actorId, message: `${kr.title}: ${action.value}${kr.unit}` }, at)],
+      };
+    }
+    case "createGoal": {
+      const title = action.goal.title.trim();
+      if (!title) return state;
+      const goal: Goal = { ...action.goal, id: action.goal.id || uid("goal"), title };
+      return { ...state, updatedAt: at, goals: [...state.goals, goal] };
+    }
+    case "updateGoal":
+      return { ...state, updatedAt: at, goals: state.goals.map((goal) => (goal.id === action.id ? { ...goal, ...action.patch, id: goal.id } : goal)) };
+    case "createKeyResult": {
+      const title = action.keyResult.title.trim();
+      if (!title) return state;
+      const kr: KeyResult = {
+        ...action.keyResult,
+        id: action.keyResult.id || uid("kr"),
+        title,
+        createdAt: at,
+        status: action.keyResult.status ?? "on_track",
+        statusLock: false,
+        notionPageId: null,
+      };
+      kr.status = suggestStatus(kr, todayKST());
+      return { ...state, updatedAt: at, keyResults: [...state.keyResults, kr] };
+    }
+    case "updateKeyResult":
+      return { ...state, updatedAt: at, keyResults: state.keyResults.map((kr) => (kr.id === action.id ? { ...kr, ...action.patch, id: kr.id } : kr)) };
+    case "updatePerson": {
+      const name = action.patch.name?.trim();
+      return {
+        ...state,
+        updatedAt: at,
+        people: state.people.map((person) => (person.id === action.id ? { ...person, ...action.patch, name: name || person.name } : person)),
+      };
+    }
+    case "createPerson": {
+      const name = action.person.name.trim();
+      if (!name) return state;
+      const person: Person = {
+        id: action.person.id || uid("person"),
+        name,
+        role: action.person.role.trim() || "멤버",
+        focus: action.person.focus.trim(),
+        teamId: action.person.teamId,
+        kind: "human",
+        color: "#0f766e",
+      };
+      return { ...state, updatedAt: at, people: [...state.people, person] };
+    }
     default:
       return state;
   }

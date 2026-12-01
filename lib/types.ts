@@ -23,6 +23,7 @@ export interface Person {
   id: string;
   name: string;
   role: string;
+  focus: string;
   teamId: TeamId;
   kind: "human" | "agent";
   color: string;
@@ -88,9 +89,54 @@ export interface Issue {
   linearUrl: string | null;
   notionPageId: string | null;
   notionSyncedAt: string | null;
+  keyResultId: string | null;
+  kpiContribution: number | null;
+  kpiApplied: boolean;
   createdAt: string;
   updatedAt: string;
   sort: number;
+}
+
+export type GoalLevel = "company" | "team" | "person";
+export type KpiStatus = "on_track" | "at_risk" | "off_track";
+
+export interface Goal {
+  id: string;
+  title: string;
+  description: string;
+  level: GoalLevel;
+  parentId: string | null;
+  ownerId: string | null;
+  teamId: TeamId | null;
+  due: string | null;
+}
+
+export interface KeyResult {
+  id: string;
+  goalId: string;
+  title: string;
+  ownerId: string;
+  unit: string;
+  start: number;
+  current: number;
+  target: number;
+  due: string | null;
+  status: KpiStatus;
+  statusLock: boolean;
+  createdAt: string;
+  notionPageId: string | null;
+}
+
+export interface CheckIn {
+  id: string;
+  keyResultId: string;
+  actorId: string;
+  value: number;
+  comment: string;
+  createdAt: string;
+  issueId: string | null;
+  period: string;
+  notionPageId: string | null;
 }
 
 export interface Comment {
@@ -176,6 +222,8 @@ export interface SavedView {
 export interface Integration {
   issuesDatabaseId: string | null;
   docsParentPageId: string | null;
+  kpisDatabaseId: string | null;
+  kpiReadingsDatabaseId: string | null;
 }
 
 export interface Workspace {
@@ -197,6 +245,9 @@ export interface Workspace {
   propertyValues: PropertyValue[];
   views: SavedView[];
   integration: Integration;
+  goals: Goal[];
+  keyResults: KeyResult[];
+  checkIns: CheckIn[];
 }
 
 export interface IssueFilters {
