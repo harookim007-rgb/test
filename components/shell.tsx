@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon, Mark, paths } from "./icons";
 import { Avatar, Button, Modal } from "./ui";
@@ -18,6 +18,16 @@ const NAV = [
   { href: "/members", label: "멤버", icon: paths.users },
 ];
 
+const MORE = [
+  { href: "/docs", label: "문서", icon: paths.doc },
+  { href: "/calendar", label: "일정", icon: paths.cal },
+  { href: "/triage", label: "트리아지", icon: paths.inbox },
+  { href: "/projects", label: "프로젝트", icon: paths.folder },
+  { href: "/cycles", label: "사이클", icon: paths.cycle },
+  { href: "/agents", label: "에이전트", icon: paths.bot },
+  { href: "/workload", label: "워크로드", icon: paths.users },
+];
+
 function typingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
@@ -26,13 +36,18 @@ function typingTarget(target: EventTarget | null): boolean {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const params = useSearchParams();
+  const embed = params.get("embed") === "1";
   const desk = useDesk();
   const [navOpen, setNavOpen] = useState(false);
   const [whoOpen, setWhoOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantOn, setAssistantOn] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
     setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light");
+    void fetch("/api/assistant").then((res) => res.json()).then((data) => setAssistantOn(Boolean(data.enabled))).catch(() => setAssistantOn(false));
   }, []);
 
   const toggleTheme = () => {
@@ -98,12 +113,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
             key={item.href}
             href={item.href}
             onClick={() => setNavOpen(false)}
-            className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] ${active(item.href) ? "bg-panel font-semibold text-ink shadow-sm" : "text-muted hover:bg-panel/70 hover:text-ink"}`}
+            className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] ${active(item.href) ? "bg-[var(--hover)] font-medium text-ink" : "text-muted hover:bg-[var(--hover)] hover:text-ink"}`}
           >
-            <Icon d={item.icon} size={16} />
+            <Icon d={item.icon} size={15} />
             <span className="flex-1">{item.label}</span>
           </Link>
         ))}
+        <p className="px-2.5 pb-1 pt-5 text-[11px] text-faint">더 보기</p>
+        {MORE.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={() => setNavOpen(false)}
+            className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] ${active(item.href) ? "bg-[var(--hover)] font-medium text-ink" : "text-muted hover:bg-[var(--hover)] hover:text-ink"}`}
+          >
+            <Icon d={item.icon} size={15} />
+            <span>{item.label}</span>
+          </Link>
+        ))}
+        {assistantOn ? (
+          <button type="button" className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[13px] text-muted hover:bg-[var(--hover)] hover:text-ink" onClick={() => { setAssistantOpen(true); setNavOpen(false); }}>
+            <Icon d={paths.bot} size={15} /> 도우미
+          </button>
+        ) : null}
       </nav>
       <div className="border-t border-line p-2">
         <Link href="/settings" onClick={() => setNavOpen(false)} className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] ${active("/settings") ? "bg-panel font-semibold" : "text-muted hover:bg-panel/70"}`}>
@@ -114,17 +146,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[228px] border-r border-line md:block">{side}</aside>
-      {navOpen ? (
-        <div className="fixed inset-0 z-40 md:hidden" onClick={() => setNavOpen(false)}>
-          <div className="absolute inset-0 bg-black/40" />
-          <div className="absolute inset-y-0 left-0 w-[240px]" onClick={(event) => event.stopPropagation()}>{side}</div>
+    <div className="min-h-screen overflow-x-clip">
+      {embed ? null : <aside className="fixed inset-y-0 left-0 z-30 hidden w-[220px] border-r border-line lg:block">{side}</aside>}
+      {navOpen && !embed ? (
+        <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setNavOpen(false)}>
+          <div className="absolute inset-0 bg-black/30" />
+          <div className="absolute inset-y-0 left-0 w-[240px] border-r border-line bg-[var(--sidebar)]" onClick={(event) => event.stopPropagation()}>{side}</div>
         </div>
       ) : null}
-      <div className="md:pl-[228px]">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-[color-mix(in_srgb,var(--paper)_88%,transparent)] px-3 backdrop-blur md:px-5">
-          <button className="btn-ghost h-9 w-9 md:hidden" aria-label="메뉴" onClick={() => setNavOpen(true)}><Icon d={paths.menu} /></button>
+      <div className={embed ? "" : "lg:pl-[220px]"}>
+        {embed ? null : (
+        <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-line bg-paper px-3 md:px-5">
+          <button className="btn-ghost h-9 w-9 lg:hidden" aria-label="메뉴" onClick={() => setNavOpen(true)}><Icon d={paths.menu} /></button>
           <button className="btn hidden min-w-0 flex-1 justify-between overflow-hidden text-muted sm:flex sm:max-w-md" onClick={() => desk.setPaletteOpen(true)}>
             <span className="inline-flex min-w-0 items-center gap-2 truncate"><Icon d={paths.search} size={15} /> 검색, 이동, 만들기</span>
             <span className="inline-flex gap-1"><span className="kbd">⌘</span><span className="kbd">K</span></span>
@@ -136,7 +169,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {desk.save === "saving" ? "저장 중" : desk.save === "error" ? "저장 실패" : saveLabel}
             </span>
             <button className="btn-ghost h-9 w-9" aria-label="테마" onClick={toggleTheme}><Icon d={theme === "dark" ? paths.sun : paths.moon} /></button>
-            <Button variant="primary" onClick={() => desk.setCreateOpen(true)}><Icon d={paths.plus} size={15} /> 이슈</Button>
+            <Button variant="primary" onClick={() => desk.setCreateOpen(true)}><Icon d={paths.plus} size={15} /> 새 업무</Button>
             <div className="relative">
               <button className="btn h-9 pl-1.5 pr-2" onClick={() => setWhoOpen((open) => !open)}>
                 <Avatar person={desk.me} size={22} />
@@ -160,12 +193,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="px-3 py-4 md:px-6 md:py-6">{children}</main>
+        )}
+        <main className={embed ? "px-4 py-5" : "px-4 py-6 md:px-8"}>{children}</main>
       </div>
       <Palette />
       <IssueDrawer />
       <CreateIssue />
-      <AssistantPanel />
+      {embed ? null : <AssistantPanel open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
       {desk.helpOpen ? (
         <Modal title="단축키" onClose={() => desk.setHelpOpen(false)}>
           <ul className="space-y-2 text-[14px]">
